@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  최초 작성: 2026-12-13 07:25 KST · 이 버전: 2026-12-13 10:23 KST (시험 버튼 ②③ 제거, Claude 앱은 Cmd+클릭 안내)
-  변경 이력: 변환기 https 입력 처리·경로 문자 검사 → 내장 브라우저 우회 버튼 시험(실패) → 시험 버튼 제거·Cmd+클릭 안내
+  최초 작성: 2026-12-13 07:25 KST · 이 버전: 2026-12-13 11:46 KST (변환기: uid 값만 붙여 넣어도 uid 링크로 만듦)
+  변경 이력: 시험 버튼 제거·Cmd+클릭 안내 → 마크다운 복사에 🔮 표시 → uid 값 단독 입력 인식
   obsidian-link-relay — https 링크를 obsidian:// 링크로 넘겨 주는 중계 페이지
   카드: CARD.md (같은 폴더)
 -->
@@ -52,7 +52,7 @@
   <!-- 변환기 화면 -->
   <section id="convert" class="card" hidden>
     <h1>Obsidian 링크 변환기</h1>
-    <p class="muted">Obsidian의 "Copy Obsidian URL"(또는 Advanced URI의 "Copy URI")로 복사한 주소, 또는 볼트 안 경로(예: <code>10_Notes/노트이름</code>)를 붙여 넣으세요.</p>
+    <p class="muted">Obsidian의 "Copy Obsidian URL"(또는 Advanced URI의 "Copy URI")로 복사한 주소, , 볼트 안 경로(예: <code>10_Notes/노트이름</code>), 또는 노트 속성의 uid 값을 붙여 넣으세요.</p>
     <input id="src" placeholder="obsidian://open?vault=Obsidian&file=..." autocomplete="off">
     <div class="out" id="outWrap" hidden>
       <p class="target" id="outLink"></p>
@@ -67,7 +67,8 @@
 
 <script>
 'use strict';
-const VERSION = '2026-12-13 10:23 KST · 1.0 (Cmd+클릭 안내)';
+const VERSION = '2026-12-13 11:46 KST · 1.2 (uid 값 단독 입력 인식)';
+const MARK = '🔮 ';   // 옵시디언 노트 링크 표시 (2026-12-13 결정)
 console.log(`버전 ${VERSION}`);
 
 // ── 설정 ─────────────────────────────────────────
@@ -138,6 +139,10 @@ function convert(raw) {
     const h = s.indexOf('#');
     if (h < 0) throw new Error('중계 링크에 # 뒤 값이 없습니다. Obsidian 주소나 노트 경로를 넣으세요.');
     params = new URLSearchParams(s.slice(h + 1));
+  } else if (/^(uid\s*:\s*)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) {
+    // 노트 속성의 uid 값(또는 'uid: 값' 줄)만 붙여 넣은 경우 → uid 링크
+    params = new URLSearchParams();
+    params.set('uid', s.replace(/^uid\s*:\s*/i, ''));
   } else if (s.includes('://')) {
     throw new Error('Obsidian 주소(obsidian://…)나 볼트 안 노트 경로를 넣으세요.');
   } else {
@@ -151,7 +156,7 @@ function convert(raw) {
   if (t.vault !== DEFAULT_VAULT) h.set('vault', t.vault);
   if (t.uid) h.set('uid', t.uid); else h.set('file', t.file);
   // URLSearchParams는 공백을 +로 바꾸므로 %20으로 통일
-  return { link: `${BASE}#${h.toString().replace(/\+/g, '%20')}`, name: t.uid ? t.uid : t.file.split('/').pop() };
+  return { link: `${BASE}#${h.toString().replace(/\+/g, '%20')}`, name: t.uid ? '노트' : t.file.split('/').pop() };   // uid 링크는 이름을 알 수 없어 '노트' — 붙여 넣은 뒤 고쳐 쓴다
 }
 
 async function copy(text) {
@@ -171,7 +176,7 @@ function runConvert() {
     } catch (e) { current = null; $('outWrap').hidden = true; $('convErr').textContent = e.message; }
   });
   $('copyBtn').addEventListener('click', () => current && copy(current.link));
-  $('copyMdBtn').addEventListener('click', () => current && copy(`[${current.name}](${current.link})`));
+  $('copyMdBtn').addEventListener('click', () => current && copy(`[${MARK}${current.name}](${current.link})`));
   $('src').focus();
 }
 
